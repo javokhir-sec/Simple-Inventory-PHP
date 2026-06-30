@@ -232,16 +232,18 @@ link.addEventListener("click",display2) ;
 <?php
 include ('../db/db_connection.php');
 
-if(isset($_POST['ajout'])){
- $desig=$_POST['desig'];
- $qnt=$_POST['qnt'];
- $pr=$_POST['prix'];
- $tot=$pr*$qnt;
- $insert="INSERT INTO products (name_product,quantity,unit_price,total)
-           VALUES ('$desig','$qnt','$pr','$tot')";
-$res=$mysqli->query($insert);
- 
-    }
+if (isset($_POST['ajout'])) {
+    $desig = $_POST['desig'];
+    $qnt = $_POST['qnt'];
+    $pr = $_POST['prix'];
+    $tot = $pr * $qnt;
+
+    // Fix: Use prepared statement to prevent SQL injection
+    $stmt = $mysqli->prepare("INSERT INTO products (name_product, quantity, unit_price, total) VALUES (?, ?, ?, ?)");
+    $stmt->bind_param("siii", $desig, $qnt, $pr, $tot);
+    $res = $stmt->execute();
+    $stmt->close();
+}
  
 
     echo"<div id='boxt'>";
@@ -261,21 +263,25 @@ $res=$mysqli->query($insert);
      echo"</tr>";
 
     
-$select= "SELECT * FROM products ORDER BY id";
-$result=$mysqli->query($select); 
-    
-if($result->num_rows>0){
-while($rows=$result->fetch_assoc()){
-echo"<tr> ";
-   echo"<td>".$rows['id']."</td>";
-   echo"<td>".$rows['Designation']."</td>";
-   echo"<td>".$rows['Quantite']."</td>";
-   echo"<td>".$rows['Prix_Unit']."</td>";
-   echo"<td>".$rows['Total']."</td>";
-   echo" <td>  <div id='bxs'>  <a id='li1' href='edit_product.php?id=".$rows['id']."'> <i id='i1' class='bx bx-edit'></i> </a> ";
-   echo" <a  id='li2' href='delete_product.php?id=".$rows['id']. "'> <i id='i2' class='bx bxs-trash'></i> </a></div> </td> ";
-echo"</tr>";
-    }  
+// Fix: Use prepared statement for SELECT
+$stmt = $mysqli->prepare("SELECT * FROM products ORDER BY id");
+$stmt->execute();
+$result = $stmt->get_result();
+
+if ($result->num_rows > 0) {
+    while ($rows = $result->fetch_assoc()) {
+        // Fix: Use actual column names + htmlspecialchars for XSS prevention
+        echo "<tr> ";
+        echo "<td>" . htmlspecialchars($rows['id']) . "</td>";
+        echo "<td>" . htmlspecialchars($rows['name_product']) . "</td>";
+        echo "<td>" . htmlspecialchars($rows['quantity']) . "</td>";
+        echo "<td>" . htmlspecialchars($rows['unit_price']) . "</td>";
+        echo "<td>" . htmlspecialchars($rows['total']) . "</td>";
+        echo " <td>  <div id='bxs'>  <a id='li1' href='edit_product.php?id=" . $rows['id'] . "'> <i id='i1' class='bx bx-edit'></i> </a> ";
+        echo " <a  id='li2' href='delete_product.php?id=" . $rows['id'] . "'> <i id='i2' class='bx bxs-trash'></i> </a></div> </td> ";
+        echo "</tr>";
+    }
+}  
 }
 
 echo"</table>";
